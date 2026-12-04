@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "shizi.four_party",
+  "name": "四人出战（3人/4人自由切换）",
+  "version": "2.0.0",
+  "author": "ShiZi-OuO",
+  "description": "支持云天河、韩菱纱、柳梦璃、慕容紫英 4 人同屏参战（弧形站位、完整底部第 4 人原生状态卡与正/负面状态图标、顶部 ATB 行动条同步），并可随时通过 PAL4Mods 面板、游戏内「队列」界面按钮、键盘 F10 或手柄 Y 键在 3 人/4 人间自由切换；附带 Windows 10/11 下 dlmalloc 地图加载防闪退修复与 pal4_4party_mod.log 排查日志。与内置版 pal4plus.four_party 互斥，请勿同时启用。",
+  "homepage": "https://github.com/ShiZi-OuO/pal4-mods",
+  "update_url": "https://raw.githubusercontent.com/ShiZi-OuO/pal4-mods/main/feeds/shizi.four_party/update.json",
+  "kind": "native",
+  "entry": "bin/pal4mod_four_party.dll",
+  "default_enabled": false,
+  "supports": ["pal4_rw_11"],
+  "conflicts": ["pal4plus.four_party"],
+  "patch_ranges": [
+    {"build": "pal4_rw_11", "rva": 11177, "size": 6},
+    {"build": "pal4_rw_11", "rva": 11792, "size": 4},
+    {"build": "pal4_rw_11", "rva": 1278156, "size": 1},
+    {"build": "pal4_rw_11", "rva": 1278224, "size": 5},
+    {"build": "pal4_rw_11", "rva": 1361744, "size": 6},
+    {"build": "pal4_rw_11", "rva": 1383600, "size": 6},
+    {"build": "pal4_rw_11", "rva": 1552715, "size": 1},
+    {"build": "pal4_rw_11", "rva": 1552756, "size": 1},
+    {"build": "pal4_rw_11", "rva": 1558351, "size": 1},
+    {"build": "pal4_rw_11", "rva": 4461212, "size": 4},
+    {"build": "pal4_rw_11", "rva": 4494476, "size": 4}
+  ],
+  "panel": [
+    {
+      "title": "队列",
+      "fields": [
+        {
+          "id": "use_four_party",
+          "label": "启用四人出战",
+          "help": "关闭时恢复原版 3 人出战；战斗外修改立即生效，战斗中修改在下场战斗生效。",
+          "type": "bool",
+          "default": true,
+          "live": true
+        }
+      ]
+    }
+  ]
+}

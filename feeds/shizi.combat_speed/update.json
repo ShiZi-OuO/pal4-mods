@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "shizi.combat_speed",
+  "version": "2.0.0",
+  "name": "四档战斗倍速",
+  "author": "ShiZi-OuO",
+  "description": "战斗内支持 1x / 1.5x / 2x / 3x 四档倍速平滑切换。键盘按 F8 向后循环切换，手柄按 LB 降档 / RB 升档（非战斗不拦截），切换时弹出原生 2 秒顶部提示条。支持在 PAL4Mods 面板实时调整倍速，并自动生成 pal4_speed_mod.log 排查日志。与四人出战 MOD 零区间冲突，可直接共存。",
+  "homepage": "https://github.com/ShiZi-OuO/pal4-mods",
+  "public_key": "3b6540add9357a8a09267be33abe4a82b80fcc58cb47e2c8e72c9bef927bbfc0c7b6b320b3fcd9694b8a561476e4920dcde240c1eb91d6581c3fb3786108ef2c",
+  "url": "https://github.com/ShiZi-OuO/pal4-mods/releases/download/v2.0.0/shizi.combat_speed-2.0.0.p4mod.zip",
+  "size": 67909,
+  "sha256": "fc951d2c575b5993747c726f789b99d330fc4816c9950bda89bfca41005c5dc6",
+  "notes": "- 支持战斗内 1x / 1.5x / 2x / 3x 四档倍速平滑切换（键盘 F8 / 手柄 LB、RB）。\n- 支持 PAL4Mods 声明式面板实时调整默认倍速、提示条与手柄开关。\n- 采用通用运行期特征码（AOB）定位，Hook 战斗更新函数入口，与四人出战 MOD 零区间冲突。\n- 自动输出 pal4_speed_mod.log 排查日志。\n"
+}

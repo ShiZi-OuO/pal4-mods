@@ -1,0 +1,3 @@
+LIBRARY pal4mod_four_party
+EXPORTS
+    pal4_mod_register_v1
