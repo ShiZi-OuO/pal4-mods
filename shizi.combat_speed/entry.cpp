@@ -363,7 +363,7 @@ bool ScanAndInstallHook() {
     if (show_hint_inner >= text.start + 0x2B6) {
         uintptr_t cand = show_hint_inner - 0x2B6;
         const BYTE* p = reinterpret_cast<const BYTE*>(cand);
-        if (p[0] == 0x6A && p[1] == 0xFF) {
+        if ((p[0] == 0x6A && p[1] == 0xFF) || p[0] == 0xE9) {
             g_fn_show_hint = cand;
         }
     }

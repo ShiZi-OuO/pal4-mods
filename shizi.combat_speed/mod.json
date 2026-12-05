@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "shizi.combat_speed",
   "name": "四档战斗倍速",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "author": "ShiZi-OuO",
   "description": "战斗内支持 1x / 1.5x / 2x / 3x 四档倍速平滑切换。键盘按 F8 向后循环切换，手柄按 LB 降档 / RB 升档（非战斗不拦截），切换时弹出原生 2 秒顶部提示条。支持在 PAL4Mods 面板实时调整倍速，并自动生成 pal4_speed_mod.log 排查日志。与四人出战 MOD 零区间冲突，可直接共存。",
   "homepage": "https://github.com/ShiZi-OuO/pal4-mods",

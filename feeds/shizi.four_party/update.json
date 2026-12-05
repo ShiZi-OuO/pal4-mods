@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "id": "shizi.four_party",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "name": "四人出战（3人/4人自由切换）",
   "author": "ShiZi-OuO",
   "description": "支持云天河、韩菱纱、柳梦璃、慕容紫英 4 人同屏参战（弧形站位、完整底部第 4 人原生状态卡与正/负面状态图标、顶部 ATB 行动条同步），并可随时通过 PAL4Mods 面板、游戏内「队列」界面按钮、键盘 F10 或手柄 Y 键在 3 人/4 人间自由切换；附带 Windows 10/11 下 dlmalloc 地图加载防闪退修复与 pal4_4party_mod.log 排查日志。与内置版 pal4plus.four_party 互斥，请勿同时启用。",
   "homepage": "https://github.com/ShiZi-OuO/pal4-mods",
   "public_key": "3b6540add9357a8a09267be33abe4a82b80fcc58cb47e2c8e72c9bef927bbfc0c7b6b320b3fcd9694b8a561476e4920dcde240c1eb91d6581c3fb3786108ef2c",
-  "url": "https://github.com/ShiZi-OuO/pal4-mods/releases/download/v2.0.0/shizi.four_party-2.0.0.p4mod.zip",
-  "size": 77660,
-  "sha256": "78cfb5e3d05efb07701bbdc7093c8a75a24244b9f136ac736bdb401cc2e48e89",
-  "notes": "- 支持 4 人同屏参战（弧形站位、完整底部第 4 人原生状态卡与正/负面状态图标、顶部 ATB 行动条同步）。\n- 支持通过 PAL4Mods 面板、队列界面按钮、键盘 F10 或手柄 Y 键随时在 3 人/4 人间自由切换。\n- 附带 Windows 10/11 下 dlmalloc 地图加载防闪退修复。\n- 采用通用运行期特征码（AOB）定位，并自动输出 pal4_4party_mod.log 排查日志。\n"
+  "url": "https://github.com/ShiZi-OuO/pal4-mods/releases/download/v2.0.1/shizi.four_party-2.0.1.p4mod.zip",
+  "size": 78083,
+  "sha256": "4d3fc99c5903d44ef35ce56a1ab94b4286d98cb7c691f45bc9b148074c3f67ff",
+  "notes": "- 修复 PAL4Plus v0.3.2（widescreen.dll）16:9/宽屏下队列切换按钮错位与底部 4 人状态卡偏左未居中的问题（实时读取游戏窗口客户区尺寸计算宽屏逻辑宽度）。\n- 修复启用 widescreen.dll 后 ShowHint 未命中的问题。\n"
 }

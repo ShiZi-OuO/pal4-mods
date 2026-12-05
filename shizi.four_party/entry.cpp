@@ -614,17 +614,59 @@ bool g_prev_f10 = false;
 bool g_prev_lbtn = false;
 bool g_prev_gp_y = false;
 
+HWND FindGameMainWindow() {
+    static HWND g_cached_hwnd = nullptr;
+    if (g_cached_hwnd && IsWindow(g_cached_hwnd)) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(g_cached_hwnd, &pid);
+        if (pid == GetCurrentProcessId()) return g_cached_hwnd;
+    }
+    struct SearchCtx { DWORD pid; HWND found; } ctx = {GetCurrentProcessId(), nullptr};
+    EnumWindows([](HWND hwnd, LPARAM lp) -> BOOL {
+        auto* c = reinterpret_cast<SearchCtx*>(lp);
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hwnd, &pid);
+        if (pid == c->pid && IsWindowVisible(hwnd)) {
+            RECT rc = {};
+            if (GetClientRect(hwnd, &rc) && (rc.right - rc.left) >= 640 && (rc.bottom - rc.top) >= 480) {
+                c->found = hwnd;
+                return FALSE;
+            }
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&ctx));
+    g_cached_hwnd = ctx.found;
+    return g_cached_hwnd;
+}
+
 float GetLogicalScreenWidth() {
-    // Support both PAL4Plus v0.3.2 (pal4mod_widescreen.dll) and legacy PAL4Plus (runtime.dll)
-    if ((!GetModuleHandleA("pal4mod_widescreen.dll") && !GetModuleHandleA("runtime.dll")) ||
-        !g_addr.data_cfg_screen) {
+    // Support PAL4Plus v0.3.2 (widescreen.dll) and legacy PAL4Plus (runtime.dll)
+    bool has_widescreen = (GetModuleHandleA("widescreen.dll") != nullptr) ||
+                          (GetModuleHandleA("pal4mod_widescreen.dll") != nullptr) ||
+                          (GetModuleHandleA("runtime.dll") != nullptr);
+    if (!has_widescreen) {
         return 800.0f;
     }
+
+    float w = 0.0f, h = 0.0f;
+    HWND hwnd = FindGameMainWindow();
+    if (hwnd) {
+        RECT rc = {};
+        if (GetClientRect(hwnd, &rc) && (rc.right - rc.left) > 0 && (rc.bottom - rc.top) > 0) {
+            w = static_cast<float>(rc.right - rc.left);
+            h = static_cast<float>(rc.bottom - rc.top);
+        }
+    }
+    if ((w <= 0.0f || h <= 0.0f) && g_addr.data_cfg_screen) {
+        const int* cfg = *reinterpret_cast<const int* const*>(g_addr.data_cfg_screen);
+        if (cfg && cfg[0] > 0 && cfg[1] > 0) {
+            w = static_cast<float>(cfg[0]);
+            h = static_cast<float>(cfg[1]);
+        }
+    }
+
     float panel_w = 800.0f;
-    const int* cfg = *reinterpret_cast<const int* const*>(g_addr.data_cfg_screen);
-    if (cfg && cfg[0] > 0 && cfg[1] > 0) {
-        float w = static_cast<float>(cfg[0]);
-        float h = static_cast<float>(cfg[1]);
+    if (w > 0.0f && h > 0.0f) {
         float sw = w / 800.0f;
         float sh = h / 600.0f;
         float us = (sw < sh) ? sw : sh;
@@ -1287,7 +1329,7 @@ bool ScanAllAddresses() {
     if (show_hint_inner >= text.start + 0x2B6) {
         uintptr_t cand = show_hint_inner - 0x2B6;
         const BYTE* p = reinterpret_cast<const BYTE*>(cand);
-        if (p[0] == 0x6A && p[1] == 0xFF) g_addr.fn_show_hint = cand;
+        if ((p[0] == 0x6A && p[1] == 0xFF) || p[0] == 0xE9) g_addr.fn_show_hint = cand;
     }
 
     static const int kPatOnPlayerAdded[] = {

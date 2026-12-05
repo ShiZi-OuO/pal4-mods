@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "shizi.four_party",
   "name": "四人出战（3人/4人自由切换）",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "author": "ShiZi-OuO",
   "description": "支持云天河、韩菱纱、柳梦璃、慕容紫英 4 人同屏参战（弧形站位、完整底部第 4 人原生状态卡与正/负面状态图标、顶部 ATB 行动条同步），并可随时通过 PAL4Mods 面板、游戏内「队列」界面按钮、键盘 F10 或手柄 Y 键在 3 人/4 人间自由切换；附带 Windows 10/11 下 dlmalloc 地图加载防闪退修复与 pal4_4party_mod.log 排查日志。与内置版 pal4plus.four_party 互斥，请勿同时启用。",
   "homepage": "https://github.com/ShiZi-OuO/pal4-mods",
