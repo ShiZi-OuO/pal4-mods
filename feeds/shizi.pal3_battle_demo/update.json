@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "shizi.pal3_battle_demo",
+  "version": "1.2.4",
+  "name": "仙剑四·仙三战斗重制",
+  "author": "ShiZi-OuO",
+  "description": "四人出战、仙三式行动条、合击与双人连携、五灵换位、四人终极特技及五系第七格仙术。仅适用于 PAL4 RW 1.1。升级前备份存档和设置，停用独立四人出战与战斗重制测试版。宽屏插件请只启用一种。",
+  "homepage": "https://gitee.com/ShiZi_OuO/pal4-mods",
+  "public_key": "3b6540add9357a8a09267be33abe4a82b80fcc58cb47e2c8e72c9bef927bbfc0c7b6b320b3fcd9694b8a561476e4920dcde240c1eb91d6581c3fb3786108ef2c",
+  "url": "https://github.com/ShiZi-OuO/pal4-mods/releases/download/v1.2.4/shizi.pal3_battle_demo-1.2.4.p4mod.zip",
+  "size": 631296337,
+  "sha256": "a0bf686a93b63c6f992ef893bdadae17bb58c830d7299bc55865a90a59bd27b3",
+  "notes": "独立战斗界面资源，修正宽屏布局、术菜单误关、修炼按钮及八行特技背景。五系第七格改用原版角色施法动作。退出游戏并备份存档，停用独立四人出战和测试版。下载失败请看 Gitee 仓库首页的离线升级说明或 QQ 群 722274897。"
+}
