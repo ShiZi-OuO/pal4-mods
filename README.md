@@ -27,7 +27,7 @@
 
 ### 3. 仙剑四·仙三战斗重制（`shizi.pal3_battle_demo`）
 
-**[直接下载 1.2.4 完整包](https://gh-proxy.com/https://github.com/ShiZi-OuO/pal4-mods/releases/download/v1.2.4/shizi.pal3_battle_demo-1.2.4.p4mod.zip)** · [GitHub 原始下载](https://github.com/ShiZi-OuO/pal4-mods/releases/download/v1.2.4/shizi.pal3_battle_demo-1.2.4.p4mod.zip) · [版本说明](https://github.com/ShiZi-OuO/pal4-mods/releases/tag/v1.2.4)
+**[直接下载 1.2.4 完整包](https://gh-proxy.org/https://github.com/ShiZi-OuO/pal4-mods/releases/download/v1.2.4/shizi.pal3_battle_demo-1.2.4.p4mod.zip)** · [备用加速下载](https://gh-proxy.com/https://github.com/ShiZi-OuO/pal4-mods/releases/download/v1.2.4/shizi.pal3_battle_demo-1.2.4.p4mod.zip) · [GitHub 原始下载](https://github.com/ShiZi-OuO/pal4-mods/releases/download/v1.2.4/shizi.pal3_battle_demo-1.2.4.p4mod.zip) · [版本说明](https://github.com/ShiZi-OuO/pal4-mods/releases/tag/v1.2.4)
 
 下载后不用解压，在 PAL4Mods 里选「本地导入」，选择 `shizi.pal3_battle_demo-1.2.4.p4mod.zip`。请勿下载仓库源码作为安装包。
 
@@ -36,10 +36,10 @@
 **如果读取清单失败**，请在 PAL4Mods 的「网络安装」里粘贴下面一行，点击「读取作者链接」。这条线路的清单和安装包都走加速，玩家无需直连 Gitee 或 GitHub。
 
 ```text
-https://gh-proxy.com/https://raw.githubusercontent.com/ShiZi-OuO/pal4-mods/main/feeds/shizi.pal3_battle_demo/accelerated/update.json
+https://gh-proxy.org/https://raw.githubusercontent.com/ShiZi-OuO/pal4-mods/main/feeds/shizi.pal3_battle_demo/cdn/update.json
 ```
 
-若加速站不可用，可改用 [GitHub 原站清单](https://raw.githubusercontent.com/ShiZi-OuO/pal4-mods/main/feeds/shizi.pal3_battle_demo/update.json) 或在 QQ 群 722274897 的群文件中查找整包。
+若这条线路不可用，可改用 [备用加速清单](https://gh-proxy.com/https://raw.githubusercontent.com/ShiZi-OuO/pal4-mods/main/feeds/shizi.pal3_battle_demo/accelerated/update.json)、[GitHub 原站清单](https://raw.githubusercontent.com/ShiZi-OuO/pal4-mods/main/feeds/shizi.pal3_battle_demo/update.json) 或在 QQ 群 722274897 的群文件中查找整包。
 
 适用于《仙剑奇侠传四》PC 原版 RW 1.1。退出游戏并备份存档和设置，停用独立四人出战和战斗重制测试版。普通宽屏、高清宽屏、官方宽屏只选一种。
 
