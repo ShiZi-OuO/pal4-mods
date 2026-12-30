@@ -16,14 +16,14 @@
   `https://raw.githubusercontent.com/ShiZi-OuO/pal4-mods/main/feeds/shizi.combat_speed/update.json`
 
 ### 2. 四人出战（3人/4人自由切换）（`shizi.four_party`）
-- **当前版本**：`2.0.2`
+- **当前版本**：`2.0.3`
 - **功能**：支持云天河、韩菱纱、柳梦璃、慕容紫英 4 人同屏参战（弧形站位、完整底部第 4 人原生状态卡与正/负面状态图标、顶部 ATB 行动条同步）。
   - 战斗外可在「队列」界面点击按钮或按手柄 `Y` 切换人数。PAL4Mods 面板和 `F10` 在战斗中也可使用，下场战斗生效。
   - 附带 Windows 10/11 下 `dlmalloc` 地图加载防闪退修复。
   - 自动输出 `pal4_4party_mod.log` 排查日志。
   - 声明与内置版 `pal4plus.four_party` 互斥，请勿同时启用。
 - **更新清单（HTTPS）**：
-  `https://raw.githubusercontent.com/ShiZi-OuO/pal4-mods/main/feeds/shizi.four_party/update.json`
+  `https://gitee.com/ShiZi_OuO/pal4-mods/raw/main/feeds/shizi.four_party/update.json`
 
 ### 3. 仙剑四·仙三战斗重制（`shizi.pal3_battle_demo`）
 

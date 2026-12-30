@@ -1580,7 +1580,7 @@ extern "C" int32_t PAL4_MOD_CALL pal4_mod_register_v1(const Pal4ModHostV1* host)
     }
     g_host = host;
     InitFileLogger();
-    LogMsg(0, "=== shizi.four_party v2.0.2 (PAL4Plus Native MOD) ===");
+    LogMsg(0, "=== shizi.four_party v2.0.3 (PAL4Plus Native MOD) ===");
 
     // Read initial setting from PAL4Mods panel (default: true)
     char buf[64] = {};
