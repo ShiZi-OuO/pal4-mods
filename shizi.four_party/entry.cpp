@@ -610,6 +610,8 @@ bool IsGameWindowForeground() {
 
 void* g_queue_btn_bg = nullptr;
 void* g_queue_btn_txt = nullptr;
+bool g_had_focus = false;
+bool g_queue_input_active = false;
 bool g_prev_f10 = false;
 bool g_prev_lbtn = false;
 bool g_prev_gp_y = false;
@@ -709,20 +711,22 @@ void UpdateQueueMenuToggle(void* wm) {
 
     void* role_root = GetWindowIfPresent(wm, "roleStateWindow/Root");
     void* role_p1 = GetWindowIfPresent(wm, "roleStateWindow/RolePanel1");
-    bool queue_visible = role_root && role_p1 &&
+    void* combat_root = GetWindowIfPresent(wm, "CombatMainWindow/Root");
+    bool combat_ui = combat_root && g_cegui.win_is_visible(combat_root, false);
+    bool queue_visible = !g_in_combat_now && !combat_ui && role_root && role_p1 &&
                          g_cegui.win_is_visible(role_root, false) &&
                          g_cegui.win_is_visible(role_p1, false);
 
     bool cur_f10 = fg && ((GetAsyncKeyState(VK_F10) & 0x8000) != 0);
-    bool f10_rising = cur_f10 && !g_prev_f10;
+    bool f10_rising = g_had_focus && cur_f10 && !g_prev_f10;
+    g_had_focus = fg;
     g_prev_f10 = cur_f10;
     if (f10_rising) {
         SetPartyModeDesired(!g_party_4_desired, !queue_visible, "F10");
     }
 
-    if (!queue_visible) {
-        g_prev_lbtn = false;
-        g_prev_gp_y = false;
+    if (!queue_visible || !fg) {
+        g_queue_input_active = false;
         return;
     }
 
@@ -762,7 +766,10 @@ void UpdateQueueMenuToggle(void* wm) {
         g_queue_btn_txt = GetWindowIfPresent(wm, "roleStateWindow/BtnPartyModeToggleTxt");
     }
 
-    if (!g_queue_btn_bg) return;
+    if (!g_queue_btn_bg) {
+        g_queue_input_active = false;
+        return;
+    }
     g_cegui.win_set_visible(g_queue_btn_bg, true);
     SetRect(g_queue_btn_bg, btn_x, btn_y, btn_w, btn_h);
 
@@ -786,11 +793,6 @@ void UpdateQueueMenuToggle(void* wm) {
     bool cur_lbtn = fg && ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0);
     bool lbtn_rising = cur_lbtn && !g_prev_lbtn;
     g_prev_lbtn = cur_lbtn;
-    if (hovered && lbtn_rising) {
-        SetPartyModeDesired(!g_party_4_desired, false, "QueueButtonClick");
-        return;
-    }
-
     bool cur_gp_y = false;
     if (fg) {
         ResolveXInputOnce();
@@ -806,7 +808,13 @@ void UpdateQueueMenuToggle(void* wm) {
     }
     bool gp_y_rising = cur_gp_y && !g_prev_gp_y;
     g_prev_gp_y = cur_gp_y;
-    if (gp_y_rising) {
+    // Sample both inputs before accepting edges, including held menu-opening keys.
+    bool accept_edge = g_queue_input_active;
+    g_queue_input_active = true;
+    if (!accept_edge || f10_rising) return;
+    if (hovered && lbtn_rising) {
+        SetPartyModeDesired(!g_party_4_desired, false, "QueueButtonClick");
+    } else if (gp_y_rising) {
         SetPartyModeDesired(!g_party_4_desired, false, "Gamepad_Y");
     }
 }
@@ -1572,7 +1580,7 @@ extern "C" int32_t PAL4_MOD_CALL pal4_mod_register_v1(const Pal4ModHostV1* host)
     }
     g_host = host;
     InitFileLogger();
-    LogMsg(0, "=== shizi.four_party v2.0.0 (PAL4Plus Native MOD) ===");
+    LogMsg(0, "=== shizi.four_party v2.0.2 (PAL4Plus Native MOD) ===");
 
     // Read initial setting from PAL4Mods panel (default: true)
     char buf[64] = {};
