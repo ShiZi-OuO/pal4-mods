@@ -185,14 +185,19 @@ void __fastcall submitTarget(void* self,void*,const float* point,U mode){
         original(self,point,mode);return;
     }
     Pose target{point[0],point[1],point[2],0};
-    if(!valid(target)||readAt(U(self)+0x34)!=pan.actor+0x1ec){
+    Snapshot state=capture();
+    if(!state.world||!state.ready()||state.bound!=pan.actor||!valid(target)||
+       readAt(U(self)+0x34)!=pan.actor+0x1ec){
         pan.active=false;original(self,point,mode);return;
     }
     // 静止模型的挂点可能滞后一帧，水平目标始终跟随当前领队实时坐标。
     target.x=readAt<float>(pan.actor+0xac);
     target.z=readAt<float>(pan.actor+0xb4);
+    cameraClock.submitted=true;
     U elapsed=cameraClock.step(realMs());
-    Pose out=pan.sample(target,pan.since+elapsed);
+    // 过渡末段逐渐交回原生挂点，避免结束帧从逻辑坐标跳回骨骼挂点。
+    Pose nativePoint{point[0],point[1],point[2],0};
+    Pose out=pan.blend(target,nativePoint,pan.since+elapsed);
     if(elapsed>=pan.duration){pan.active=false;reportCamera();}
     float xyz[]={out.x,out.y,out.z};
     original(self,xyz,mode);
@@ -203,14 +208,35 @@ void advanceCamera(const Snapshot& s){
        readAt(pan.camera+0x34)!=pan.actor+0x1ec){
         pan.active=false;logLine("[Travel/camera] owner changed");return;
     }
-    // 即使没有移动输入，也主动调用原版跟随更新，经过上面的目标缓动。
+    // 当原版已经提交过焦点时，不在同一帧再次驱动相机。
+    if(cameraClock.submitted){cameraClock.submitted=false;return;}
     using Follow=int(__thiscall*)(void*,int);
     reinterpret_cast<Follow>(0x5e95d0)(reinterpret_cast<void*>(pan.camera),1);
+    cameraClock.submitted=false;
 
 }
 // 58EF71 只包围探索世界绘制。绘制后立即还原原版控制坐标，不把视觉偏移带入下一轮输入。
 #include "clock.inl"
 bool renderReady=false;
+bool resumePending=false,flightMod=false;
+GroundGuard groundGuard;
+// 重新取得控制后，只平滑当前探索相机的小幅偏移，不复用剧情镜头和转场前的位置。
+void resumeFocus(const Snapshot& s,U now){
+    if(!resumePending||!s.world||!s.ready()||gate.paused)return;
+    resumePending=false;
+    if(!panEnabled||pan.active||s.mask==(1u<<s.leader))return;
+    U cam=activeCamera();
+    if(!cam||readAt(cam+0x34)!=s.bound+0x1ec)return;
+    Pose focus=cameraPoint(cam),lead=s.pos[s.leader];
+    if(!valid(focus)||Session::flat(focus,lead)>50||fabsf(focus.y-lead.y)>130)return;
+    if(tailReady)guard={cam,s.bound,now};
+    pan.start(cam,s.bound,focus,lead,now);pan.duration=155;pan.inPlace=true;cameraClock={now};
+    logLine("[Travel/camera] resume: local anchor");
+}
+// 渲染过程不注册、移除或重新绑定角色，避免在剧情释放实体时修改绘制队列。
+bool scripted=false;
+U stableFrames=0;
+Snapshot priorReturn{};
 U worldDraws=0;
 bool visualPose(U world,Snapshot& s,Pose& p){
     auto& r=run.relay;
@@ -266,8 +292,7 @@ bool activeMod(const char* id,const wchar_t* dll=nullptr){
         return host->is_mod_active(host->context,id)!=0;
     return dll&&GetModuleHandleW(dll);
 }
-bool mouseCamera=false,townLeader=false,flightMod=false;
-GroundGuard groundGuard;
+bool mouseCamera=false,townLeader=false;
 struct StageMask {U manager=0,bits=0;};
 StageMask stage;
 void restoreStage(){
@@ -351,8 +376,10 @@ void __fastcall switchLeader(void* manager,void*,U slot){
             U time=realMs();cameraClock={time};
             if(tailReady)guard={cam,actor,time};
             if(run.relay.active){
-                // 原版控制锚点没有移走，继续跟随它，不再把镜头拉向队友的起跑位置。
-                reinterpret_cast<int(__thiscall*)(void*,int)>(0x5e95d0)(reinterpret_cast<void*>(cam),1);
+                // 接位期间只消除绑点差值，沿用玩家的实时水平移动，不追逐队友模型。
+                pan.start(cam,actor,origin,pre.pos[pre.leader],time);
+                pan.duration=165;pan.inPlace=true;
+                advanceCamera(post);
             }else{
             pan.start(cam,actor,origin,destination,time);
             char diagnostic[170];
@@ -418,13 +445,11 @@ void update(bool before){
         logLine(tailReady?"[Travel/turn] ready":"[Travel/turn] unavailable");
         logLine(panEnabled?"[Travel/camera] ready":"[Travel/camera] unavailable");
         logLine(handoff?"[Travel] Tab handoff ready":"[Travel] Tab handoff unavailable");
-        logLine("[Travel/P0] 0.3.5 auto follow; Ctrl+F9 pauses/resumes.");
+        logLine("[Travel/P0] 0.3.8 auto follow; Ctrl+F9 pauses/resumes.");
     }
     if(threadId!=GetCurrentThreadId())return;
-    // 在原版处理键盘换人、交互或菜单之前撤回。松开 J 不影响跟随。
-    bool cancel=(!handoff&&key(VK_TAB))||key(VK_ESCAPE)||key(VK_SPACE)||key(VK_RETURN)||
-        (!mouseCamera&&key(VK_RBUTTON))||key(VK_F1)||key(VK_F2)||key(VK_F3)||key(VK_F4)||
-        key(VK_F5)||key(VK_F6)||key(VK_F7)||key('M');
+    // 普通交互、菜单与地图键均不撤队。仅在没有换人入口时保留 Tab 退让。
+    bool cancel=!handoff&&key(VK_TAB);
     if(stage.bits)restoreStage();
     if(before&&!cancel)return;
     Snapshot s=capture();
@@ -440,6 +465,24 @@ void update(bool before){
     }
     bool paused=gate.paused;
     bool want=gate.allow(s,now,cancel,key(VK_F9)&&key(VK_CONTROL)&&focused());
+    // 只有同场景、失去控制且剧情挪过实体才延后恢复。普通对话、菜单、战斗保持原队。
+    if(run.armed&&s.world&&!s.ready()&&s.same(run.start)){
+        for(U i=0;i<4;i++){
+            const auto& m=run.member[i];
+            if(m.owned&&m.model==s.models[i]&&distance(m.last,s.pos[i])>2)scripted=true;
+        }
+        stableFrames=0;
+    }
+    if(gate.paused||cancel||!run.armed||!s.same(run.start)){
+        resumePending=false;scripted=false;stableFrames=0;
+    }
+    if(scripted&&want&&!before){
+        // 让原版结束黑场和任务清理。只读等待，不反复销毁旧队伍。
+        if(++stableFrames<4){priorReturn=s;return;}
+        U kept=run.reclaim(s,priorReturn);
+        char msg[80];sprintf_s(msg,"[Travel/resume] retained=%X active=%X",kept,s.active);logLine(msg);
+        scripted=false;stableFrames=0;logLine("[Travel/P1] script settled");
+    }
     if(paused!=gate.paused)logLine(gate.paused?"[Travel] paused":"[Travel] auto");
     bool changed=want!=requested;
     requested=want;
@@ -453,6 +496,10 @@ void update(bool before){
             s.enabled,s.bound,s.models[0],s.models[1],s.models[2],s.models[3],s.mode,s.ready(),s.pos[0].x,s.pos[0].y,s.pos[0].z,s.pos[1].x,s.pos[1].y,s.pos[1].z);
         logLine(line);lastLog=now;last=s;
     }
+    if(!s.world||!s.ready()){
+        if(run.armed)resumePending=true;
+        pan.active=false;guard={};
+    }else if(!before&&!cancel)resumeFocus(s,now);
     Relay prev=run.relay;
     if(!run.armed||!requested||!s.world||!s.ready()||!s.same(run.start))
         for(auto& c:clocks)c={};

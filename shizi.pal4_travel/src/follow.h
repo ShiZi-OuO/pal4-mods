@@ -58,16 +58,12 @@ struct GroundGuard {
     }
 };
 struct AutoGate {
-    bool paused=false,down=false,waiting=false;
-    U start=0;
-    bool allow(const Snapshot& s,U now,bool cancel,bool hot){
+    bool paused=false,down=false;
+    // 仅按真实状态判断，菜单、交互键本身不再撤队。首个安全探索帧即可接回。
+    bool allow(const Snapshot& s,U,bool cancel,bool hot){
         if(hot&&!down)paused=!paused;
         down=hot;
-        if(paused||cancel||!s.world||!s.ready()||s.mask==(1u<<s.leader)){
-            waiting=false;return false;
-        }
-        if(!waiting){start=now;waiting=true;}
-        return now-start>=160;
+        return !paused&&!cancel&&s.world&&s.ready()&&s.mask!=(1u<<s.leader);
     }
 };
 // 记录一次轨迹，所有队员按各自队列距离取样。缺少的历史从出生落脚点平滑补齐。
@@ -106,6 +102,7 @@ inline float yawDifference(float from,float to){
 // 对单次卡顿限幅，同一时间的重复提交不增加进度。
 struct PanClock {
     U previous=0,elapsed=0,frames=0,longest=0;
+    bool submitted=false;
     U step(U now){
         U delta=now-previous;previous=now;
         if(delta){++frames;longest=std::max(longest,delta);}
@@ -128,13 +125,27 @@ struct TurnGuard {
     }
 };
 struct CameraMove {
-    Pose origin{};
+    Pose origin{},anchor{};
+    bool inPlace=false;
     U since=0,duration=0,camera=0,actor=0;
     bool active=false;
     void start(U cam,U who,Pose source,Pose dest,U now){
-        origin=source;since=now;camera=cam;actor=who;
+        origin=source;anchor=dest;inPlace=false;since=now;camera=cam;actor=who;
         duration=U(std::clamp(260.f+distance(source,dest)*.85f,290.f,440.f));
         active=true;
+    }
+    // 接替时跟随实时位移，收尾 35% 平滑回到挂点，最后一帧与原生目标完全一致。
+    Pose blend(Pose target,Pose native,U now)const{
+        if(!duration||now-since>=duration)return native;
+        float t=float(now-since)/duration;
+        Pose out=sample(target,now);
+        if(inPlace){
+            float left=1.f-t*t*(3.f-2.f*t);
+            out.x=target.x+(origin.x-anchor.x)*left;
+            out.z=target.z+(origin.z-anchor.z)*left;
+        }
+        float k=std::clamp((t-.65f)/.35f,0.f,1.f);
+        return mix(out,native,k*k*(3.f-2.f*k));
     }
     Pose sample(Pose target,U now)const{
         float t=std::min(1.f,float(now-since)/float(duration));
@@ -234,7 +245,12 @@ struct Session {
     Member member[4]{};
     Pose prevLead{};float heading=0,pace=0;
     U lastTick=0,retry[4]{};
-    bool armed=false;
+    bool armed=false,suspended=false;
+    // 只在原场景、同一领队和模型下复用落点。剧情已挪动的活动角色由原版继续管理。
+    bool compatible(const Snapshot& s)const{
+        return armed&&s.same(start)&&s.leader<4&&s.leader==start.leader&&
+            s.models[s.leader]==start.models[s.leader]&&s.mask==start.mask;
+    }
     float walkingTime=0;
     bool strolling()const{return walkingTime>=.12f&&pace>=24&&pace<=105;}
     // 只移除本轮创建且仍符合所有权条件的角色。跨场景不复用旧对象。
@@ -249,7 +265,7 @@ struct Session {
         }
     }
     template<class E> void stop(const Snapshot& s,E& e,bool restore){
-        relay={};if(!armed)return;
+        relay={};suspended=false;if(!armed)return;
         for(U i=0;i<4;i++)remove(i,s,e,restore);
         for(auto& wait:retry)wait=0;
         path.reset();armed=false;e.log("reset: discard old trail");
@@ -502,6 +518,21 @@ struct Session {
             e.motion(s.leader,1);
         relay={};
     }
+    // 剧情收尾只接回自己原来持有、同模型且已站定的伙伴。不得接管剧情新建或带碰撞的实体。
+    U reclaim(const Snapshot& s,const Snapshot& previous){
+        if(!suspended||!s.world||!s.ready()||!compatible(s)||!s.same(previous)||
+           !previous.ready()||previous.leader!=s.leader||distance(prevLead,s.pos[s.leader])>140)return 0;
+        U bits=0;
+        for(U i=0;i<4;i++){
+            auto& m=member[i];U bit=1u<<i;
+            if(i==s.leader||!m.owned||!(s.mask&s.active&previous.active&bit)||
+               ((s.collision|previous.collision)&bit)||m.model!=s.models[i]||
+               previous.models[i]!=m.model||!valid(s.pos[i])||!valid(previous.pos[i])||
+               distance(previous.pos[i],s.pos[i])>.5f||distance(s.pos[i],s.pos[s.leader])>240)continue;
+            m.seed=m.last=s.pos[i];bits|=bit;
+        }
+        return bits;
+    }
     template<class E> void tick(const Snapshot& s,bool allow,U now,E& e){
         if(relay.active&&(!allow||!s.world||!s.ready()||!s.same(start)||s.mask!=start.mask||
            s.leader!=relay.to||s.models[relay.to]!=start.models[relay.to]||
@@ -509,15 +540,40 @@ struct Session {
         // 锁定或切出探索时不向原版场景写入。下次回到探索再核对对象。
         if(!s.world||!s.ready()){
             if(armed){
-                path.reset();
-                if(!s.scene||!s.same(start)||!s.active)stop(s,e,false);
+                if(!s.scene||!s.same(start))stop(s,e,false);
+                else if(!suspended){suspended=true;e.log("hold: keep party without writes");}
             }
             return;
         }
         if(!allow){stop(s,e,path.count!=0);return;}
-        if(armed&&(!s.same(start)||start.leader!=s.leader||start.mask!=s.mask||!path.count))
-            stop(s,e,false);
+        if(armed&&(!compatible(s)||!path.count))stop(s,e,false);
         Pose lead=s.pos[s.leader];
+        U restored=0;
+        if(suspended){
+            suspended=false;lastTick=now;pace=walkingTime=0;
+            if(distance(lead,prevLead)>140||fabsf(lead.y-prevLead.y)>65)stop(s,e,false);
+            else{
+                // 暂停时长不计入步速。原版清除活动位时，先试原站位，再由正常生成逻辑寻找安全落点。
+                Pose occupied[4]={lead};U count=1;
+                for(U i=0;i<4;i++)if(i!=s.leader&&(s.active&(1u<<i)))occupied[count++]=s.pos[i];
+                for(U i=0;i<4;i++){
+                    auto& m=member[i];U bit=1u<<i;retry[i]=0;
+                    if(!m.owned)continue;
+                    if(m.model!=s.models[i]||(s.collision&bit)||!valid(s.pos[i])){m.owned=false;continue;}
+                    if(s.active&bit){
+                        if(distance(m.last,s.pos[i])>=2.f){m.owned=false;continue;}
+                    }else{
+                        Pose p=m.last;
+                        if(!clear(p,occupied,count,43)||flat(p,lead)>200||!e.floor(p)||
+                           fabsf(p.y-m.last.y)>12||e.wall(lead,p)){m.owned=false;continue;}
+                        e.place(i,p);e.show(i,true);occupied[count++]=p;restored|=bit;m.last=p;m.action=0;
+                    }
+                    m.rest(lead);m.moved=now;
+                    if(m.action!=1){e.motion(i,1);m.action=1;}
+                }
+                prevLead=lead;e.log("resume: same scene");
+            }
+        }
         if(!path.push(lead)){stop(s,e,false);path.push(lead);}
         if(!armed){armed=true;start=s;lastTick=now;prevLead=lead;heading=lead.yaw;pace=0;walkingTime=0;e.log("auto: bind party");}
         float dt=float(std::min(100u,now-lastTick))*.001f;lastTick=now;
@@ -533,6 +589,7 @@ struct Session {
         for(U rank=1;rank<count;rank++){
             U id=ids[rank],bit=1u<<id;
             auto& m=member[id];
+            if(restored&bit){used[n++]=m.last;continue;}
             if(m.owned&&(m.model!=s.models[id]||!(s.active&bit)||distance(s.pos[id],m.last)>2.f))
                 m.owned=false;
             if(relay.active&&id==relay.from&&(!m.owned||(s.collision&bit)))finishRelay(s,e);
@@ -541,13 +598,21 @@ struct Session {
             if(!m.owned){
                 if(retry[id]&&int(now-retry[id])<0)continue;
                 Pose p{};
-                if(!spawn(lead,rank,used,n,p,e)){
+                // 同帧复位的队友和原版已显示角色也占据落点，避免首帧叠人。
+                Pose busy[4];U taken=0;
+                for(U k=0;k<n;k++)busy[taken++]=used[k];
+                for(U k=1;k<count;k++){
+                    U j=ids[k];if(j==id)continue;
+                    Pose q=(restored&(1u<<j))?member[j].last:s.pos[j];
+                    if(((restored|s.active)&(1u<<j))&&taken<4&&clear(q,busy,taken,2))busy[taken++]=q;
+                }
+                if(!spawn(lead,rank,busy,taken,p,e)){
                     if(!retry[id])e.log("floor: waiting for suitable ground or trail");
                     retry[id]=now+300;
                     // 出口狭窄时在最近的转角周围重新选位，不按队列编号拉成长队。
                     if(path.data[path.head].s<78.f)continue;
                     Pose bend=path.target(78.f,lead);
-                    if(!spawn(bend,rank,used,n,p,e))continue;
+                    if(!spawn(bend,rank,busy,taken,p,e))continue;
                 }
                 retry[id]=0;
                 m={true,s.models[id],now,1,s.pos[id],p,p};

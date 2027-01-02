@@ -43,7 +43,7 @@ int main(){setvbuf(stdout,nullptr,_IONBF,0);
     // 覆盖所有有效队员组合和领队，静止即可加入。始终不操作受控角色。
     for(U mask=1;mask<=15;mask++)for(U lead=0;lead<4;lead++)if(mask&(1u<<lead)){
         Mock m;Session f;auto& a=m.s;m.load(lead,mask);AutoGate g;
-        assert(!g.allow(a,0,false,false));
+        assert(g.allow(a,0,false,false)==(mask!=(1u<<lead)));
         f.tick(a,g.allow(a,200,false,false),200,m);
         assert(a.active==mask);
         for(U i=0;i<4;i++)if(mask&(1u<<i))for(U j=0;j<i;j++)
@@ -53,6 +53,36 @@ int main(){setvbuf(stdout,nullptr,_IONBF,0);
     Mock m;Session f;AutoGate g;auto& a=m.s;
     a.priority[1]=3;a.priority[3]=1;m.load(0,15);
     U ids[4];assert(a.order(ids)==4&&ids[1]==3&&ids[2]==2&&ids[3]==1);
+    // 反复打开菜单和对话，保持站位且不再发出隐藏、重生、移动指令。
+    for(U party:{3u,7u,15u}){
+        Mock field;Session h;AutoGate autoGate;field.load(0,party);
+        auto& snap=field.s;
+        auto frame=[&](U t){h.tick(snap,autoGate.allow(snap,t,false,false),t,field);};
+        frame(1);U initial=field.adds,writes=field.writes;
+        for(U i=1;i<101;i++){
+            snap.world=i%2;snap.enabled=!snap.world;frame(i*200);frame(i*200+45);
+            assert(h.suspended&&snap.active==party&&field.writes==writes);
+            snap.world=snap.enabled=1;frame(i*200+99);
+            assert(!h.suspended&&field.removes==0&&field.adds==initial&&field.writes==writes);
+        }
+        // 原版战斗清掉可见位时，第一帧回原站位，不等待、不移动领队。
+        Pose old=snap.pos[1];snap.world=0;snap.active=0;frame(26000);
+        snap.world=1;snap.active=1;snap.pos[1]={};frame(27999);
+        assert(snap.active==party&&field.adds==initial*2&&field.removes==0&&distance(old,snap.pos[1])<.01f);
+        // 剧情已改位置的演员不再归跟随逻辑接管。
+        snap.enabled=0;frame(28001);snap.pos[1].z+=50;snap.enabled=1;frame(28002);
+        assert(!h.member[1].owned&&field.removes==0);
+    }
+    // 剧情把成员挪回队伍，不重复注册。仍在移动的、带碰撞的演员必须交还给剧情。
+    {
+        Mock field;Session h;field.load(0,15);auto& snap=field.s;h.tick(snap,true,1,field);
+        snap.enabled=0;h.tick(snap,false,100,field);snap.enabled=1;
+        snap.pos[1].x+=30;snap.pos[2].z+=22;snap.collision=8;
+        Snapshot prev=snap;prev.pos[2].x-=2;
+        assert(h.reclaim(snap,prev)==2);h.tick(snap,true,200,field);
+        assert(h.member[1].owned&&!h.member[2].owned&&!h.member[3].owned);
+        assert(field.adds==3&&field.removes==0);
+    }
     // 连续切图、读档与原地复用相同管理器的情况。
     for(U i=0;i<100;i++){
         a.world=0;a.active=0;f.tick(a,false,i*1000,m);
@@ -66,7 +96,7 @@ int main(){setvbuf(stdout,nullptr,_IONBF,0);
     assert(m.adds==300);
     // 模拟战后还原、剧情锁定、恢复同一队伍、近距离折返和暂停。
     a.enabled=0;assert(!g.allow(a,0,false,false));f.tick(a,false,0,m);
-    a.enabled=1;m.load(0,3);a.pos[0]={};assert(!g.allow(a,20,false,false));
+    a.enabled=1;m.load(0,3);a.pos[0]={};assert(g.allow(a,20,false,false));
     f.tick(a,g.allow(a,200,false,false),200,m);assert(a.active==3);
     float nearest=1000;
     for(U i=1;i<=120;i++){
@@ -77,7 +107,7 @@ int main(){setvbuf(stdout,nullptr,_IONBF,0);
     printf("turn nearest %.2f\n",nearest);assert(nearest>30);
     assert(!g.allow(a,2500,false,true)&&g.paused);
     f.tick(a,false,2510,m);assert(a.active==1);
-    assert(!g.allow(a,2520,false,false));assert(!g.allow(a,2530,false,true)&&!g.paused);
+    assert(!g.allow(a,2520,false,false));assert(g.allow(a,2530,false,true)&&!g.paused);
     m.ground=false;f.tick(a,true,2800,m);assert(a.active==1);
     m.ground=true;f.tick(a,true,3116,m);assert(a.active==3);
     // 菜单改序与切换领队，不重启进程，不重复添加。
@@ -377,6 +407,12 @@ int main(){setvbuf(stdout,nullptr,_IONBF,0);
         previousX=focus.x;
     }
     assert(previousX==145.f);
+    // 原地换人时焦点仍随移动，收尾精确落回原版目标。
+    cam.start(1,2,start,start,120);cam.inPlace=true;cam.duration=165;
+    Pose moving{8,11,2,0},mount{8.8f,12,2,0};
+    assert(cam.blend(moving,mount,140).x==8);
+    assert(distance(cam.blend(moving,mount,284),mount)<.01f);
+    assert(distance(cam.blend(moving,mount,285),mount)==0);
     // 水平角度跨零、换人首帧卡顿、重复时间戳和高频速度扰动。
     assert(yawDifference(359,1)==2&&yawDifference(1,359)==-2);
     assert(yawDifference(0,360)==0);
