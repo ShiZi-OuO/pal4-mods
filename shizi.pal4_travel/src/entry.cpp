@@ -418,7 +418,7 @@ void update(bool before){
         logLine(tailReady?"[Travel/turn] ready":"[Travel/turn] unavailable");
         logLine(panEnabled?"[Travel/camera] ready":"[Travel/camera] unavailable");
         logLine(handoff?"[Travel] Tab handoff ready":"[Travel] Tab handoff unavailable");
-        logLine("[Travel/P0] 0.3.4 auto follow; Ctrl+F9 pauses/resumes.");
+        logLine("[Travel/P0] 0.3.5 auto follow; Ctrl+F9 pauses/resumes.");
     }
     if(threadId!=GetCurrentThreadId())return;
     // 在原版处理键盘换人、交互或菜单之前撤回。松开 J 不影响跟随。
