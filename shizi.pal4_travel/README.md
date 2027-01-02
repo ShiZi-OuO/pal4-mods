@@ -13,6 +13,12 @@
 - 探索期间，已入队的伙伴会在身旁或后方自由跟随。落后时逐渐加速追赶，走跑节奏按每个人的实际移动距离调整。
 - Tab 切换领队。条件允许时队友跑来接替，在部分地形或渲染条件下会直接切换。Ctrl+F9 暂停或恢复跟随。
 
+### 在线安装
+
+刷新 PAL4Mods 在线目录，搜索「仙剑四·与你同行」，点击安装后手动启用。在线目录使用 GH-Proxy 加速线路，保留 [Gitee 原始更新源](https://gitee.com/ShiZi_OuO/pal4-mods/raw/main/feeds/shizi.pal4_travel/update.json)。两条线路提供相同的作者签名包。
+
+如果启动器仍显示旧缓存或下载超时，请用[加速下载](https://gh-proxy.org/https://raw.githubusercontent.com/ShiZi-OuO/pal4-mods/main/offline/shizi.pal4_travel-0.3.5.p4mod.zip)、下方 Gitee 或 GitHub 链接下载安装包，再从启动器本地导入。当前启动器不会自动切换线路。
+
 ### 安装与回退
 
 仅支持《仙剑奇侠传四》PC 原版 RW 1.1（pal4_rw_11）。请备份存档，在独立游戏副本中用北风 PAL4Mods 导入 **shizi.pal4_travel-0.3.5.p4mod.zip**，手动启用后启动。无需解压，勿下载 Source code 代替安装包。需要回退时退出游戏，在管理器停用或卸载。
