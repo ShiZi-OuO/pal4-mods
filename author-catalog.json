@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "shizi.combat_speed",
+      "name": "四档战斗倍速",
+      "description": "战斗内支持 1x / 1.5x / 2x / 3x 四档倍速平滑切换。键盘 F8 / 手柄 LB、RB 切换，支持 PAL4Mods 面板实时调整，自动输出 pal4_speed_mod.log 排查日志。与四人出战 MOD 零区间冲突，可直接共存。",
+      "version": "2.0.2",
+      "size": 67916,
+      "homepage": "https://gitee.com/ShiZi_OuO/pal4-mods",
+      "update_url": "https://gitee.com/ShiZi_OuO/pal4-mods/raw/main/feeds/shizi.combat_speed/update.json"
+    },
+    {
+      "id": "shizi.four_party",
+      "name": "四人出战（3人/4人自由切换）",
+      "description": "支持 4 人同屏参战（弧形站位、第 4 人完整状态卡与正/负面状态图标、顶部 ATB 行动条同步），支持 PAL4Mods 面板 / F10 / 战斗外队列按钮及手柄 Y 键切换 3 人/4 人，含 dlmalloc 防闪退修复与 pal4_4party_mod.log 排查日志。",
+      "version": "2.0.3",
+      "size": 78238,
+      "homepage": "https://gitee.com/ShiZi_OuO/pal4-mods",
+      "update_url": "https://gitee.com/ShiZi_OuO/pal4-mods/raw/main/feeds/shizi.four_party/update.json"
+    },
+    {
+      "id": "shizi.pal3_battle_demo",
+      "name": "仙剑四·仙三战斗重制",
+      "description": "仙三式行动条、四人出战、五灵换位、合击、融合仙术与双人连携。仅支持 RW 1.1，请停用独立四人出战。旧 Demo 请备份后手动导入并确认新签名。",
+      "version": "1.2.4",
+      "size": 631296337,
+      "homepage": "https://gitee.com/ShiZi_OuO/pal4-mods",
+      "update_url": "https://gitee.com/ShiZi_OuO/pal4-mods/raw/main/feeds/shizi.pal3_battle_demo/update.json"
+    },
+    {
+      "id": "shizi.pal4_travel",
+      "name": "仙剑四·与你同行（队伍跟随实验版）",
+      "description": "探索时让已入队的伙伴自由跟随，支持自然追赶、分角色步态和 Tab 换人。Ctrl+F9 暂停或恢复。实验版，仅建议在游戏副本测试。",
+      "version": "0.3.4",
+      "homepage": "https://gitee.com/ShiZi_OuO/pal4-mods",
+      "update_url": "https://gitee.com/ShiZi_OuO/pal4-mods/raw/main/feeds/shizi.pal4_travel/update.json",
+      "size": 93872
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "shizi.pal4_travel",
+  "version": "0.3.4",
+  "name": "仙剑四·与你同行（队伍跟随实验版）",
+  "author": "ShiZi-OuO",
+  "description": "探索时让已入队的伙伴自由跟随，支持自然追赶、分角色步态和 Tab 换人。Ctrl+F9 暂停或恢复。实验版，仅建议在游戏副本测试。",
+  "homepage": "https://gitee.com/ShiZi_OuO/pal4-mods",
+  "public_key": "3b6540add9357a8a09267be33abe4a82b80fcc58cb47e2c8e72c9bef927bbfc0c7b6b320b3fcd9694b8a561476e4920dcde240c1eb91d6581c3fb3786108ef2c",
+  "url": "https://gitee.com/ShiZi_OuO/pal4-mods/raw/main/offline/shizi.pal4_travel-0.3.4.p4mod.zip",
+  "size": 93872,
+  "sha256": "ec89542e2f15bd212d79aff8690827c4e77e12b15bc929a54cff4b8335badac5",
+  "notes": "首次公开实验版。自由跟随、自然追赶、按实际位移同步步态，支持 Tab 换人。仅建议在副本测试。"
+}
