@@ -238,7 +238,175 @@ struct Relay {
         return face+yawDifference(face,lead.yaw)*ease(std::clamp((t-.8f)*5.f,0.f,1.f));
     }
 };
+// 每名队员只保存自己的短路线。位置单位沿用场景单位，时间为毫秒。
+// 路点按逆序存放，保留转弯而不对队员坐标做任何瞬移或强制校正。
+struct Detour {
+    Pose points[24]{},watch{};
+    U count=0,probeAt=0,watchAt=0,nextPlan=0,failures=0;
+    double cursor=-1;
+    bool pursuing=false;
+};
+struct LocalSearch {
+    // 三名队员共用一张局部网格。每轮只服务一人；失败后排到其他人之后。
+    static constexpr int width=29,center=width*width/2,size=width*width;
+    struct Cell {float y,cost,score;short parent;bool closed;};
+    Cell nodes[size]{};
+    U owner=4,expanded=0;
+    Pose start{},goal{};
+    float step=24;
+    void begin(U slot,Pose p,Pose aim,U failures){
+        owner=slot;start=p;goal=aim;expanded=0;
+        step=failures%3==0?24.f:(failures%3==1?16.f:30.f);
+        for(auto& cell:nodes)cell.parent=-1;
+        nodes[center]={p.y,0,0,center,false};
+    }
+    Pose point(int i)const{
+        return {start.x+(i%width-width/2)*step,nodes[i].y,start.z+(i/width-width/2)*step,0};
+    }
+    // 每段都按不超过 12 单位的间隔取地面，碰撞查询沿整段扫描，禁止跨越断层。
+    template<class E> static bool pass(Pose a,Pose b,E& e){
+        float span=hypotf(b.x-a.x,b.z-a.z);
+        if(!valid(a)||!valid(b)||span>200)return false;
+        int n=std::max(1,int(ceilf(span/12.f)));
+        Pose prev=a;
+        for(int k=1;k<=n;k++){
+            Pose q=mix(a,b,float(k)/n);q.y=prev.y;
+            if(!e.floor(q)||fabsf(q.y-prev.y)>18||e.wall(prev,q))return false;
+            prev=q;
+        }
+        return fabsf(prev.y-b.y)<16;
+    }
+    // 八邻域 A*。按地形代价规划，临时拥堵只绕行，不把移动的人永久写成墙。
+    template<class E> int advance(Detour& route,const Pose* others,U total,E& e){
+        for(int budget=0;budget<5;budget++){
+            int at=-1;float best=1e9f;
+            for(int i=0;i<size;i++){
+                const Cell& c=nodes[i];
+                if(c.parent>=0&&!c.closed&&c.score<best){at=i;best=c.score;}
+            }
+            if(at<0||++expanded>320)return -1;
+            Cell& c=nodes[at];c.closed=true;
+            Pose a=point(at);
+            if(at!=center&&distance(a,goal)<85&&pass(a,goal,e)){
+                int trace[size],length=0;
+                for(int i=at;i!=center;i=nodes[i].parent)trace[length++]=i;
+                route.count=std::min(24,length);
+                for(U i=0;i<route.count;i++)route.points[i]=point(trace[length-route.count+i]);
+                return 1;
+            }
+            for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++){
+                int x=at%width+dx,z=at/width+dz;
+                if((!dx&&!dz)||x<0||z<0||x>=width||z>=width)continue;
+                int i=z*width+x;auto& to=nodes[i];
+                float cost=c.cost+step*(dx&&dz?1.414214f:1.f);
+                if(to.parent>=0&&(to.closed||to.cost<=cost))continue;
+                Pose b=point(i);b.y=a.y;
+                if(!e.floor(b)||fabsf(a.y-b.y)>24||!pass(a,b,e))continue;
+                cost+=fabsf(a.y-b.y)*.3f;
+                for(U j=1;j<total;j++)if(distance(b,others[j])<47)cost+=50;
+                if(to.parent>=0&&to.cost<=cost)continue;
+                to={b.y,cost,cost+distance(b,goal),short(at),false};
+            }
+        }
+        return 0;
+    }
+};
+
 struct Session {
+    Detour routes[4]{};
+    LocalSearch search{};
+    void clearRoutes(){
+        search.owner=4;
+        for(auto& r:routes)r={};
+    }
+    // 先沿领队实际走过的路径找能到达的前方落点，找不到时搜索到附近路径的绕行段。
+    template<class E> Pose navigate(Member& m,U id,Pose desired,Pose* others,U total,U now,E& e){
+        Detour& r=routes[id];Pose p=m.last,lead=others[0];
+        float gap=flat(p,lead);
+        if(!r.pursuing){
+            if(r.probeAt&&int(now-r.probeAt)<0)return desired;
+            r.probeAt=now+180;
+            bool distant=gap>235||fabsf(lead.y-p.y)>45;
+            bool blocked=distant||(gap<=195&&!LocalSearch::pass(p,lead,e));
+            if(!blocked&&gap>195){
+                Pose front=mix(p,lead,150.f/gap);
+                blocked=!e.floor(front)||!LocalSearch::pass(p,front,e);
+            }
+            if(!blocked&&gap<=195){r.watchAt=0;return desired;}
+            if(!r.watchAt){r.watchAt=now;r.watch=p;}
+            bool stuck=now-r.watchAt>=360&&flat(r.watch,p)<12;
+            if(now-r.watchAt>=360){r.watch=p;r.watchAt=now;}
+            if(!blocked&&!stuck)return desired;
+            r.pursuing=true;r.probeAt=0;r.watchAt=now;r.watch=p;
+        }
+        if(!r.probeAt||int(now-r.probeAt)>=0){
+            r.probeAt=now+140;
+            if(gap<143&&fabsf(p.y-lead.y)<42&&LocalSearch::pass(p,lead,e)){
+                if(search.owner==id)search.owner=4;
+                r={};return desired;
+            }
+        }
+        m.settled=m.braking=false;
+        if(search.owner==id){
+            int result=search.advance(r,others,total,e);
+            if(!result)return p;
+            search.owner=4;
+            if(result<0){
+                r.nextPlan=now+350+id*37;r.failures++;r.cursor=-1;
+                if(r.failures==1)e.log("route: no safe path, retry");
+                return p;
+            }
+            r.watch=p;r.watchAt=now;r.failures=0;e.log("route: local detour");
+        }
+        while(r.count&&flat(p,r.points[r.count-1])<5)--r.count;
+        if(r.count){
+            if(now-r.watchAt<420||flat(r.watch,p)>8){
+                if(now-r.watchAt>=420){r.watchAt=now;r.watch=p;}
+                return r.points[r.count-1];
+            }
+            r.count=0;r.failures++;r.cursor=-1;r.nextPlan=0;
+        }
+        if(r.nextPlan&&int(now-r.nextPlan)<0)return p;
+        r.nextPlan=0;
+        if(gap>195&&!r.failures){
+            Pose toward=mix(p,lead,150.f/gap);
+            if(e.floor(toward)&&LocalSearch::pass(p,toward,e)){
+                r.watchAt=now;r.watch=p;r.count=1;r.points[0]=toward;
+                return toward;
+            }
+        }
+        if(gap<=195&&!r.failures&&LocalSearch::pass(p,lead,e)){
+            // 领队已经近在眼前时只走到附近，下一次探测恢复自由站位。
+            if(gap<100){r={};return desired;}
+            r.count=1;r.points[0]=lead;r.watch=p;r.watchAt=now;return lead;
+        }
+        // 只测试少量分散样本，避免每帧向原版发起上千次碰撞查询。
+        Pose candidate[8]{};double progress[8]{};int n=0;
+        Pose aim=lead;float best=1e8f;
+        for(U j=0;j<path.count;j++){
+            auto& node=path.data[(path.head+1024-j)%1024];
+            if(node.s<r.cursor)break;
+            float d=distance(p,node.p);
+            if(d<280&&fabsf(p.y-node.p.y)<95&&fabsf(d-130)<best){
+                best=fabsf(d-130);aim=node.p;
+            }
+            if(n>=8||d>165||d<17||(n&&progress[n-1]-node.s<22))continue;
+            candidate[n]=node.p;progress[n++]=node.s;
+        }
+        if(r.failures%2==0){
+            for(int j=0;j<n;j++)if(LocalSearch::pass(p,candidate[j],e)){
+                r.cursor=progress[j]+1;r.failures=0;r.points[0]=candidate[j];r.count=1;
+                r.watchAt=now;r.watch=p;
+                return candidate[j];
+            }
+        }
+        if(search.owner==4){
+            if(distance(p,lead)<300||r.failures%2==1)aim=lead;
+            search.begin(id,p,aim,r.failures);
+            e.log("route: search");
+        }
+        return p;
+    }
     Relay relay{};
     Path path;
     Snapshot start{};
@@ -265,7 +433,7 @@ struct Session {
         }
     }
     template<class E> void stop(const Snapshot& s,E& e,bool restore){
-        relay={};suspended=false;if(!armed)return;
+        clearRoutes();relay={};suspended=false;if(!armed)return;
         for(U i=0;i<4;i++)remove(i,s,e,restore);
         for(auto& wait:retry)wait=0;
         path.reset();armed=false;e.log("reset: discard old trail");
@@ -495,7 +663,7 @@ struct Session {
         member[to]={};
         e.place(from,old);e.show(from,true);e.motion(from,relay.walking?2:(relay.active?3:1));
         member[from]={true,after.models[from],now,1,before.pos[from],old,old};
-        start=after;lastTick=now;prevLead=chosen;
+        clearRoutes();start=after;lastTick=now;prevLead=chosen;
         // 交接成功时控制点不变，无需重置旁观者的步态、速度和拐角历史。
         if(!relay.active){
             for(auto& m:member)if(m.owned)m.rest(chosen);
@@ -541,13 +709,18 @@ struct Session {
         if(!s.world||!s.ready()){
             if(armed){
                 if(!s.scene||!s.same(start))stop(s,e,false);
-                else if(!suspended){suspended=true;e.log("hold: keep party without writes");}
+                else if(!suspended){clearRoutes();suspended=true;e.log("hold: keep party without writes");}
             }
             return;
         }
         if(!allow){stop(s,e,path.count!=0);return;}
         if(armed&&(!compatible(s)||!path.count))stop(s,e,false);
         Pose lead=s.pos[s.leader];
+        if(search.owner<4){
+            U i=search.owner;
+            if(!member[i].owned||s.models[i]!=member[i].model||!(s.active&(1u<<i))||
+               (s.collision&(1u<<i))||distance(s.pos[i],member[i].last)>2.f)clearRoutes();
+        }
         U restored=0;
         if(suspended){
             suspended=false;lastTick=now;pace=walkingTime=0;
@@ -615,7 +788,7 @@ struct Session {
                     if(!spawn(bend,rank,busy,taken,p,e))continue;
                 }
                 retry[id]=0;
-                m={true,s.models[id],now,1,s.pos[id],p,p};
+                routes[id]={};m={true,s.models[id],now,1,s.pos[id],p,p};
                 m.rest(lead);e.place(id,p);e.show(id,true);e.motion(id,1);
                 used[n++]=p;continue;
             }
@@ -652,6 +825,7 @@ struct Session {
             // 落后太远时向最近的拐角靠拢，追上后恢复分散，不按队列分配固定间距。
             if(flat(m.last,lead)>185&&path.data[path.head].s>80)
                 goal=path.target(80.f,m.seed);
+            if(dt>0)goal=navigate(m,id,goal,others,total,now,e);
             if(steer(m,goal,others,total,dt,id,e,next)){
                 m.vx=(next.x-m.last.x)/dt;m.vz=(next.z-m.last.z)/dt;
                 e.place(id,next);m.last=next;m.moved=now;

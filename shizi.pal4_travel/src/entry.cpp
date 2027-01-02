@@ -445,7 +445,7 @@ void update(bool before){
         logLine(tailReady?"[Travel/turn] ready":"[Travel/turn] unavailable");
         logLine(panEnabled?"[Travel/camera] ready":"[Travel/camera] unavailable");
         logLine(handoff?"[Travel] Tab handoff ready":"[Travel] Tab handoff unavailable");
-        logLine("[Travel/P0] 0.3.8 auto follow; Ctrl+F9 pauses/resumes.");
+        logLine("[Travel/P0] 0.3.9 auto follow; Ctrl+F9 pauses/resumes.");
     }
     if(threadId!=GetCurrentThreadId())return;
     // 普通交互、菜单与地图键均不撤队。仅在没有换人入口时保留 Tab 退让。
@@ -500,10 +500,24 @@ void update(bool before){
         if(run.armed)resumePending=true;
         pan.active=false;guard={};
     }else if(!before&&!cancel)resumeFocus(s,now);
+    U routeBefore=0;
+    for(U i=0;i<4;i++)if(run.routes[i].pursuing)routeBefore|=1u<<i;
     Relay prev=run.relay;
     if(!run.armed||!requested||!s.world||!s.ready()||!s.same(run.start))
         for(auto& c:clocks)c={};
     run.tick(s,requested,now,engine);
+    // 只在进入、离开绕行或已有两秒采样点记录，区分卡墙与剧情暂停。
+    if(!before&&run.armed&&s.world&&s.ready()){
+        for(U i=0;i<4;i++){
+            const auto& r=run.routes[i];
+            if(r.pursuing!=bool(routeBefore&(1u<<i))||(r.pursuing&&now==lastLog)){
+                char msg[160];
+                sprintf_s(msg,"[Travel/route] slot=%u detour=%d gap=%.1f points=%u searching=%d retries=%u",
+                    i,r.pursuing,Session::flat(s.pos[i],s.pos[s.leader]),r.count,run.search.owner==i,r.failures);
+                logLine(msg);
+            }
+        }
+    }
     if(!before&&run.armed&&now==lastLog){
         char msg[220];
         sprintf_s(msg,"[Travel/stride] draw=%u anim=%.3f/%.3f/%.3f/%.3f action=%d/%d/%d/%d",

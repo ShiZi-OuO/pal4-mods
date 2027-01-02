@@ -322,6 +322,63 @@ int main(){setvbuf(stdout,nullptr,_IONBF,0);
     for(int i=0;i<5000;i++)assert(path.push({float(i),0,0,0}));
     assert(path.target(285,{}).x==4714);
     assert(!path.push({9000,0,0,0})&&!path.push({NAN,0,0,0}));
+    // 凹口朝后：必须先远离领队，再绕过侧壁；另测无地面深沟和近距离隔墙。
+    for(int kind=0;kind<4;kind++)for(U ms:{8u,16u,33u}){
+        struct Maze:Mock{
+            int kind=0;U probes=0;
+            bool solid(Pose p){
+                if(kind==0)return (fabsf(p.x)<92&&fabsf(p.z-60)<14)||
+                    (fabsf(fabsf(p.x)-80)<12&&p.z>-95&&p.z<60);
+                if(kind==1)return fabsf(p.x)<120&&p.z>35&&p.z<120;
+                if(kind==2)return fabsf(p.x)<60&&fabsf(p.z-45)<12;
+                return fabsf(p.z-45)<14;
+            }
+            bool wall(Pose a,Pose b){
+                ++probes;
+                for(int i=1;i<=8;i++)if(solid(mix(a,b,i*.125f)))return true;
+                return false;
+            }
+            bool floor(Pose& p){++probes;p.y=0;return kind!=1||!solid(p);}
+        } field;
+        field.kind=kind;field.load(0,3);
+        auto& snapMaze=field.s;snapMaze.pos[0]={0,0,kind==2?90.f:245.f,0};snapMaze.active=3;
+        Session h;h.armed=true;h.start=snapMaze;h.prevLead=snapMaze.pos[0];h.path.push(snapMaze.pos[0]);
+        auto& mate=h.member[1];mate={true,snapMaze.models[1],0,1,{},{},{}};mate.rest(snapMaze.pos[0]);
+        float lowest=0;U peak=0;
+        for(U now=ms;now<9000;now+=ms){
+            Pose p=snapMaze.pos[1];field.probes=0;h.tick(snapMaze,true,now,field);
+            peak=std::max(peak,field.probes);lowest=std::min(lowest,snapMaze.pos[1].z);
+            assert(distance(p,snapMaze.pos[1])<=18.1f&&!field.wall(p,snapMaze.pos[1]));
+            assert(!field.adds&&!field.removes&&snapMaze.active==3);
+        }
+        float gap=distance(snapMaze.pos[0],snapMaze.pos[1]);
+        printf("maze %d ms=%u gap=%.1f low=%.1f probes=%u pos=%.1f,%.1f\n",kind,ms,gap,lowest,peak,snapMaze.pos[1].x,snapMaze.pos[1].z);
+        if(kind!=3)assert(gap<150&&LocalSearch::pass(snapMaze.pos[1],snapMaze.pos[0],field));
+        else assert(snapMaze.pos[1].z<32);
+        if(kind==0)assert(lowest<-94);
+    }
+    // 领队已远离拐角，跨不过去的长墙必须依靠旧脚印绕到尽头，不能只追最后 80 单位。
+    {
+        struct LongWall:Mock{
+            bool wall(Pose a,Pose b){
+                return std::min(a.x,b.x)<520&&std::min(a.z,b.z)<67&&std::max(a.z,b.z)>45;
+            }
+        } field;
+        Session h;auto& state=field.s;state.active=3;
+        for(int x=0;x<=560;x+=8)h.path.push({float(x),0,0,0});
+        for(int z=8;z<=240;z+=8)h.path.push({560,0,float(z),0});
+        for(int x=552;x>=0;x-=8)h.path.push({float(x),0,240,0});
+        state.pos[0]={0,0,240,0};h.armed=true;h.start=state;h.prevLead=state.pos[0];
+        h.member[1]={true,state.models[1],0,1,{},{},{}};
+        float side=0;
+        for(U t=16;t<16000;t+=16){
+            Pose prev=state.pos[1];h.tick(state,true,t,field);
+            assert(!field.wall(prev,state.pos[1])&&distance(prev,state.pos[1])<18.1f);
+            side=std::max(side,state.pos[1].x);
+        }
+        printf("trail: side %.1f gap %.1f\n",side,distance(state.pos[0],state.pos[1]));
+        assert(side>=520&&distance(state.pos[0],state.pos[1])<150);
+    }
     // 测量四人直行横向宽度、折返和原地转向，防止重新排成纵队。
     for(float width:{1000.f,48.f}){
         Mock crowd;Session team;crowd.limit=width;crowd.load(0,15);
