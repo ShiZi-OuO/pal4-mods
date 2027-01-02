@@ -2,7 +2,7 @@
 
 由 **ShiZi-OuO** 维护的《仙剑奇侠传四》PAL4Plus 原生 MOD 发布仓库（基于 PAL4Plus MOD SDK v0.3.2，Win32 x86 C ABI，P-256/SHA-256 签名）。
 
-**仙剑四·与你同行 0.3.5**　[介绍与安装](shizi.pal4_travel/README.md) · [国内下载](https://gitee.com/ShiZi_OuO/pal4-mods/raw/main/offline/shizi.pal4_travel-0.3.5.p4mod.zip) · [GitHub 预发布](https://github.com/ShiZi-OuO/pal4-mods/releases/tag/v0.3.5)
+**仙剑四·与你同行 0.3.8**　[介绍与安装](shizi.pal4_travel/README.md) · [加速下载](https://gh-proxy.org/https://raw.githubusercontent.com/ShiZi-OuO/pal4-mods/main/offline/shizi.pal4_travel-0.3.8.p4mod.zip) · [备用下载](https://gh-proxy.com/https://raw.githubusercontent.com/ShiZi-OuO/pal4-mods/main/offline/shizi.pal4_travel-0.3.8.p4mod.zip) · [Gitee 下载](https://gitee.com/ShiZi_OuO/pal4-mods/raw/main/offline/shizi.pal4_travel-0.3.8.p4mod.zip) · [GitHub 预发布](https://github.com/ShiZi-OuO/pal4-mods/releases/tag/v0.3.8)
 
 ## MOD 列表
 
